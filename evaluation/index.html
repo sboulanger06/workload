@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workload Weather Check – 3 months on</title>
+<style>
+  :root {
+    --ink: #1d2b36;
+    --muted: #51606b;
+    --bg: #eef3f7;
+    --card: #ffffff;
+    --line: #c9d5de;
+    --accent: #1f5f8b;
+    --accent-soft: #dcebf5;
+    --focus: #f2a900;
+    --error: #a3261b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Verdana, "Segoe UI", Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  header.hero {
+    background: linear-gradient(160deg, #1f5f8b 0%, #3b86b8 60%, #8fc1e3 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 28px 24px;
+    margin-bottom: 20px;
+  }
+  .hero .kicker { font-size: 14px; letter-spacing: .04em; opacity: .9; margin: 0 0 6px; }
+  .hero h1 { font-size: 26px; line-height: 1.25; margin: 0 0 14px; }
+  .hero p { margin: 0 0 10px; }
+  .hero .facts { font-size: 15px; opacity: .95; margin-top: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { padding: 0; font-weight: bold; font-size: 18px; margin-bottom: 4px; }
+  .qnum { color: var(--accent); }
+  .sign { display: block; font-size: 14px; font-weight: normal; color: var(--muted); margin-bottom: 2px; }
+  .stem { margin: 4px 0 12px; }
+  .hint { font-size: 15px; color: var(--muted); margin: 0 0 12px; }
+
+  /* Q1 weather choices */
+  .weather { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .weather label {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    border: 2px solid var(--line); border-radius: 10px; padding: 12px 6px;
+    cursor: pointer; text-align: center; font-size: 15px; background: #fff;
+  }
+  .weather svg { width: 48px; height: 48px; }
+  .weather input, .scale input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .weather input:checked + label, .scale input:checked + label {
+    border-color: var(--accent); background: var(--accent-soft); font-weight: bold;
+  }
+  .weather input:checked + label::after, .scale input:checked + label::after {
+    content: "Selected"; font-size: 12px; color: var(--accent);
+  }
+  .weather input:focus-visible + label, .scale input:focus-visible + label {
+    outline: 3px solid var(--focus); outline-offset: 2px;
+  }
+
+  /* Likert scale */
+  .section-title { font-size: 20px; margin: 28px 0 6px; }
+  .scale-key {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 20px; margin-bottom: 16px; font-size: 15px;
+  }
+  .scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .scale label {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 64px; border: 2px solid var(--line); border-radius: 10px;
+    padding: 8px 4px; cursor: pointer; text-align: center; font-size: 14px; background: #fff;
+  }
+  .scale label b { font-size: 18px; }
+  .scale .na label { background: #f6f7f8; }
+
+  .error-msg { color: var(--error); font-size: 15px; margin: 10px 0 0; display: none; }
+  .card.invalid { border-color: var(--error); border-width: 2px; }
+  .card.invalid .error-msg { display: block; }
+
+  .actions { text-align: center; margin-top: 24px; }
+  button {
+    font: inherit; font-weight: bold; color: #fff; background: var(--accent);
+    border: 0; border-radius: 10px; padding: 14px 34px; cursor: pointer;
+  }
+  button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  button[disabled] { opacity: .6; cursor: wait; }
+  .status { margin-top: 12px; font-size: 15px; min-height: 1.5em; }
+  .status.err { color: var(--error); }
+
+  .thanks { display: none; text-align: center; }
+  .thanks svg { width: 72px; height: 72px; }
+  .support { font-size: 15px; color: var(--muted); }
+  footer { font-size: 13px; color: var(--muted); text-align: center; margin-top: 28px; }
+
+  @media (max-width: 600px) {
+    .weather { grid-template-columns: repeat(2, 1fr); }
+    .weather li:last-child { grid-column: span 2; }
+    .scale { grid-template-columns: repeat(3, 1fr); }
+    .hero h1 { font-size: 22px; }
+  }
+  .weather, .scale { list-style: none; margin: 0; padding: 0; }
+  .weather li, .scale li { position: relative; display: flex; }
+  .weather li label, .scale li label { flex: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <form id="survey" novalidate>
+    <header class="hero">
+      <p class="kicker">Workload Management: From Being Overwhelmed to In Control</p>
+      <h1>Your 3-month forecast</h1>
+      <p>Three months ago, on 21 January, we opened the day with a weather report: Clear skies, Changeable, Steady rain, Thunderstorm or Hurricane. Some of you came in under a storm. By the end of the day, you had a toolkit and a forecast for the month ahead.</p>
+      <p><strong>Now it's time to check the forecast against reality.</strong></p>
+      <p>There are no right or wrong answers. We are not grading you; we are checking whether the tools from the day help in your real work, and where the training or our team arrangements need to change. Be honest: a storm reported today is more useful than sunshine on paper.</p>
+      <p class="facts">8 questions · about 5 minutes · anonymous: no name, no email, no team is recorded. Nobody, including your manager, can see individual answers.</p>
+    </header>
+
+    <!-- Question 1 -->
+    <div class="card" id="card-q1">
+      <fieldset>
+        <legend><span class="sign">Today's weather</span><span class="qnum">1.</span> If your workload this month were weather, what would it be?</legend>
+        <p class="hint">Choose one answer.</p>
+        <ul class="weather">
+          <li><input type="radio" id="q1a" name="q1" value="Clear skies"><label for="q1a">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="9" fill="#f2b705" stroke="#8a6a00" stroke-width="1.5"/><g stroke="#8a6a00" stroke-width="2.5" stroke-linecap="round"><line x1="24" y1="4" x2="24" y2="10"/><line x1="24" y1="38" x2="24" y2="44"/><line x1="4" y1="24" x2="10" y2="24"/><line x1="38" y1="24" x2="44" y2="24"/><line x1="10" y1="10" x2="14" y2="14"/><line x1="34" y1="34" x2="38" y2="38"/><line x1="38" y1="10" x2="34" y2="14"/><line x1="10" y1="38" x2="14" y2="34"/></g></svg>
+            Clear skies</label></li>
+          <li><input type="radio" id="q1b" name="q1" value="Changeable"><label for="q1b">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="17" r="8" fill="#f2b705" stroke="#8a6a00" stroke-width="1.5"/><path d="M14 38h22a7 7 0 0 0 0-14 10 10 0 0 0-19 3 6 6 0 0 0-3 11z" fill="#dfe7ee" stroke="#51606b" stroke-width="1.5"/></svg>
+            Changeable</label></li>
+          <li><input type="radio" id="q1c" name="q1" value="Steady rain"><label for="q1c">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 28h25a7 7 0 0 0 0-14 10 10 0 0 0-19 3 6 6 0 0 0-6 11z" fill="#b9c6d1" stroke="#51606b" stroke-width="1.5"/><g stroke="#1f5f8b" stroke-width="2.5" stroke-linecap="round"><line x1="16" y1="33" x2="14" y2="40"/><line x1="24" y1="33" x2="22" y2="40"/><line x1="32" y1="33" x2="30" y2="40"/></g></svg>
+            Steady rain</label></li>
+          <li><input type="radio" id="q1d" name="q1" value="Thunderstorm"><label for="q1d">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 26h25a7 7 0 0 0 0-14 10 10 0 0 0-19 3 6 6 0 0 0-6 11z" fill="#7f8f9c" stroke="#33414b" stroke-width="1.5"/><path d="M25 28l-6 10h6l-3 8 9-12h-6l3-6z" fill="#f2b705" stroke="#8a6a00" stroke-width="1.2"/></svg>
+            Thunderstorm</label></li>
+          <li><input type="radio" id="q1e" name="q1" value="Hurricane"><label for="q1e">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#33414b" stroke-width="3" stroke-linecap="round"><path d="M24 24m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/><path d="M24 12a12 12 0 0 1 12 12"/><path d="M24 36a12 12 0 0 1-12-12"/><path d="M24 4a20 20 0 0 1 20 20"/><path d="M24 44A20 20 0 0 1 4 24"/></g></svg>
+            Hurricane</label></li>
+        </ul>
+        <p class="error-msg" role="alert">Please choose one weather.</p>
+      </fieldset>
+    </div>
+
+    <h2 class="section-title">Your tools in real conditions</h2>
+    <div class="scale-key">
+      <strong>In the past 3 months, how often did you do the following?</strong><br>
+      1 Never · 2 Rarely · 3 Sometimes · 4 Often · 5 Always · N/A The situation did not arise
+    </div>
+
+    <div id="likert"></div>
+
+    <div class="actions">
+      <button type="submit" id="submitBtn">Send my forecast</button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
+  </form>
+
+  <section class="card thanks" id="thanks" tabindex="-1" aria-live="polite">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="17" r="8" fill="#f2b705" stroke="#8a6a00" stroke-width="1.5"/><path d="M14 38h22a7 7 0 0 0 0-14 10 10 0 0 0-19 3 6 6 0 0 0-3 11z" fill="#dfe7ee" stroke="#51606b" stroke-width="1.5"/></svg>
+    <h2>Thank you</h2>
+    <p>Thank you for checking the forecast with us. Your manager will share the group results at a weekly check-in. The forecast belongs to all of us.</p>
+    <p class="support">Need to talk? [SUPPORT CONTACT]</p>
+  </section>
+
+  <footer>Gas Networks Ireland · Procurement · Follow-up of the training of 21 January 2027</footer>
+</div>
+
+<script>
+  var QUESTIONS = [
+    { id: "q2", sign: "Visibility", tool: "Make work visible",
+      text: "When I talked about my workload with my manager or team, I named my invisible tasks (chasing information, informal mentoring, compliance checks…)." },
+    { id: "q3", sign: "Shelter", tool: "Act where you can",
+      text: "When a pressure came up, I focused my action on what was within my control or influence." },
+    { id: "q4", sign: "Wind check", tool: "Urgent × important",
+      text: "Before acting on a request marked \"urgent\", I checked whether it served our team's goals." },
+    { id: "q5", sign: "Umbrella", tool: "Say a positive no",
+      text: "When I could not take on a request as asked, I used a Positive No (Yes! No. Yes?) to refuse or to negotiate a new deadline." },
+    { id: "q6", sign: "Barometer", tool: "Listen first",
+      text: "When a colleague, from my team or another team, talked about their workload, I listened to understand before suggesting a solution." },
+    { id: "q7", sign: "Weather alert", tool: "Ask for help",
+      text: "When my workload was too heavy, I asked for help with a specific, dated request (\"I need…, so could we…?\")." },
+    { id: "q8", sign: "After the storm", tool: "Watch your energy",
+      text: "When I noticed I was in the Survival zone, I took a recovery moment before running out of energy." }
+  ];
+  var SCALE = [
+    { v: "1", label: "Never" }, { v: "2", label: "Rarely" }, { v: "3", label: "Sometimes" },
+    { v: "4", label: "Often" }, { v: "5", label: "Always" }, { v: "N/A", label: "Did not arise" }
+  ];
+
+  (function build() {
+    var host = document.getElementById("likert");
+    QUESTIONS.forEach(function (q, i) {
+      var card = document.createElement("div");
+      card.className = "card";
+      card.id = "card-" + q.id;
+      var html = '<fieldset><legend><span class="sign">' + q.sign + ' · ' + q.tool + '</span>'
+        + '<span class="qnum">' + (i + 2) + '.</span> ' + q.text + '</legend>'
+        + '<ul class="scale">';
+      SCALE.forEach(function (s, j) {
+        var inputId = q.id + "_" + j;
+        html += '<li' + (s.v === "N/A" ? ' class="na"' : '') + '>'
+          + '<input type="radio" id="' + inputId + '" name="' + q.id + '" value="' + s.v + '">'
+          + '<label for="' + inputId + '">'
+          + (s.v === "N/A" ? '<b>N/A</b>' : '<b>' + s.v + '</b>')
+          + s.label + '</label></li>';
+      });
+      html += '</ul><p class="error-msg" role="alert">Please choose an answer (or N/A).</p></fieldset>';
+      card.innerHTML = html;
+      host.appendChild(card);
+    });
+  })();
+
+  function valueOf(name) {
+    var el = document.querySelector('input[name="' + name + '"]:checked');
+    return el ? el.value : "";
+  }
+
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.name) {
+      var card = document.getElementById("card-" + e.target.name);
+      if (card) card.classList.remove("invalid");
+    }
+  });
+
+  document.getElementById("survey").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var names = ["q1"].concat(QUESTIONS.map(function (q) { return q.id; }));
+    var data = {};
+    var firstInvalid = null;
+    names.forEach(function (n) {
+      data[n] = valueOf(n);
+      var card = document.getElementById("card-" + n);
+      if (!data[n]) {
+        card.classList.add("invalid");
+        if (!firstInvalid) firstInvalid = card;
+      }
+    });
+    var status = document.getElementById("status");
+    if (firstInvalid) {
+      status.className = "status err";
+      status.textContent = "Some questions are missing an answer. They are marked in red.";
+      firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
+      var firstInput = firstInvalid.querySelector("input");
+      if (firstInput) firstInput.focus({ preventScroll: true });
+      return;
+    }
+    var btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    status.className = "status";
+    status.textContent = "Sending…";
+
+    function done() {
+      document.getElementById("survey").style.display = "none";
+      var t = document.getElementById("thanks");
+      t.style.display = "block";
+      t.focus();
+      window.scrollTo(0, 0);
+    }
+    function fail(err) {
+      btn.disabled = false;
+      status.className = "status err";
+      status.textContent = "Your answers could not be sent. Please try again in a moment.";
+    }
+
+    if (typeof google !== "undefined" && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(done).withFailureHandler(fail).submitResponse(data);
+    } else {
+      // Preview outside Google Apps Script: nothing is saved.
+      console.log("Preview mode, not saved:", JSON.stringify(data));
+      setTimeout(done, 400);
+    }
+  });
+</script>
+</body>
+</html>
